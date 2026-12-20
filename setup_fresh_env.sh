@@ -96,12 +96,52 @@ setupPCap()
 	echo "done"
 }
 
+# Check native Linux build dependencies (Debian/Ubuntu only). Never installs anything, only tells what is missing.
+checkLinuxDeps()
+{
+	# Only on Linux distributions using dpkg (Ubuntu, Debian, ... including WSL)
+	if [[ "$(uname -s)" != "Linux" ]] || ! command -v dpkg-query &> /dev/null;
+	then
+		return
+	fi
+
+	local requiredPackages=(
+		build-essential
+		cmake
+		ninja-build
+		pkg-config
+		unzip
+		wget
+		qt6-base-dev
+		qt6-svg-dev
+		libqt6sql6-sqlite
+		libpcap-dev
+	)
+	local missingPackages=()
+	local pkg
+	for pkg in "${requiredPackages[@]}";
+	do
+		if ! dpkg-query -W -f='${Status}' "${pkg}" 2>/dev/null | grep -q "install ok installed";
+		then
+			missingPackages+=("${pkg}")
+		fi
+	done
+
+	if [ ${#missingPackages[@]} -ne 0 ];
+	then
+		echo "WARNING: Missing Linux build dependencies: ${missingPackages[*]}"
+		echo "         Install them with: sudo apt install ${missingPackages[*]}"
+	fi
+}
+
 configFile=".hive_config"
 if [ ! -f "${configFile}" ]; then
 	echo "ERROR: You must create and configure a ${configFile} file before running this script:"
 	echo "Copy ${configFile}.sample file to ${configFile} then edit it to your needs."
 	exit 1
 fi
+
+checkLinuxDeps
 
 setupSubmodules
 
